@@ -1,12 +1,18 @@
 #!/bin/bash
-# moondream_query.sh — Query Ollama Moondream vision model with an image
-# Usage: moondream_query.sh <image_path> "<question>"
-# Example: moondream_query.sh photo.jpg "Describe this image in detail"
+# vlm_query.sh — Query Ollama Vision Language Model with an image
+# Usage: vlm_query.sh <image_path> "<question>"
 
 set -euo pipefail
 
-IMAGE_PATH="${1:?Usage: moondream_query.sh <image_path> \"<question>\"}"
+IMAGE_PATH="${1:?Usage: vlm_query.sh <image_path> \"<question>\"}"
 PROMPT="${2:-Describe this image in detail.}"
+SKILL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Determine model to use
+MODEL="moondream"
+if [ -f "$SKILL_DIR/.vlm_model" ]; then
+    MODEL=$(cat "$SKILL_DIR/.vlm_model" | tr -d '[:space:]')
+fi
 
 # Validate image exists
 if [ ! -f "$IMAGE_PATH" ]; then
@@ -21,23 +27,23 @@ if ! curl -s http://localhost:11434/api/tags > /dev/null 2>&1; then
     sleep 2
 fi
 
-# Check moondream model
+# Check model
 MODELS=$(ollama list 2>/dev/null || true)
-if ! echo "$MODELS" | grep -q "moondream"; then
-    echo "Error: moondream model not found. Run: ollama pull moondream" >&2
+if ! echo "$MODELS" | grep -q "$MODEL"; then
+    echo "Error: $MODEL model not found. Run: ollama pull $MODEL" >&2
     exit 1
 fi
 
 # Get absolute path
 ABS_PATH="$(cd "$(dirname "$IMAGE_PATH")" && pwd)/$(basename "$IMAGE_PATH")"
 
-# Convert HEIC to JPEG if needed (moondream doesn't handle HEIC well)
+# Convert HEIC to JPEG if needed
 EXT="${ABS_PATH##*.}"
 EXT_LOWER=$(echo "$EXT" | tr '[:upper:]' '[:lower:]')
 TEMP_FILE=""
 
 if [ "$EXT_LOWER" = "heic" ] || [ "$EXT_LOWER" = "heif" ]; then
-    TEMP_FILE=$(mktemp /tmp/moondream_XXXXXX.jpg)
+    TEMP_FILE=$(mktemp /tmp/vlm_XXXXXX.jpg)
     sips -s format jpeg "$ABS_PATH" --out "$TEMP_FILE" > /dev/null 2>&1
     ABS_PATH="$TEMP_FILE"
 fi
@@ -45,10 +51,10 @@ fi
 # Base64 encode the image
 IMAGE_BASE64=$(base64 -i "$ABS_PATH")
 
-# Query moondream via ollama API
+# Query VLM via ollama API
 RESPONSE=$(curl -s http://localhost:11434/api/generate \
     -d "{
-        \"model\": \"moondream\",
+        \"model\": \"$MODEL\",
         \"prompt\": \"$PROMPT\",
         \"images\": [\"$IMAGE_BASE64\"],
         \"stream\": false,

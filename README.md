@@ -2,7 +2,7 @@
 
 An advanced, locally-powered image exploration and manipulation agent skill for
 [Google Antigravity](https://github.com/google/antigravity). Optimized for
-**macOS Apple Silicon** with 8GB RAM.
+**macOS Apple Silicon**.
 
 All processing happens **on-device** — no cloud APIs, no data leaves your machine.
 
@@ -13,7 +13,7 @@ All processing happens **on-device** — no cloud APIs, no data leaves your mach
 | Tier | Tool | Capabilities |
 |------|------|-------------|
 | 🍎 **Apple Vision** (Neural Engine) | `vision_tool` | OCR, face detection, body pose, barcodes/QR, saliency, classification, animal detection, rectangle detection |
-| 🤖 **Moondream VLM** (1.7GB) | Ollama | Image captioning, visual Q&A, scene understanding, object counting |
+| 🤖 **Local Vision Model** (Ollama) | `llava-llama3` / `moondream` | Image captioning, visual Q&A, scene understanding, object counting |
 | 🔧 **ImageMagick 7** | `magick` | Resize, crop, convert, effects, compare, montage, annotate, watermark |
 | 📋 **Utilities** | `exiftool` `sips` `tesseract` `ffmpeg` | Metadata, fast native ops, OCR, video frame extraction |
 
@@ -24,15 +24,15 @@ All processing happens **on-device** — no cloud APIs, no data leaves your mach
 ## 🚀 Quick Install
 
 ```bash
-# One-line install
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/image-explorer-skill/main/install.sh | bash
+# One-line install (Prompts for model selection based on your RAM)
+curl -fsSL https://raw.githubusercontent.com/studiohelioripple/image-explorer-skill/main/install.sh | bash
 ```
 
 Or manually:
 
 ```bash
 # 1. Clone to Antigravity global skills
-git clone https://github.com/YOUR_USERNAME/image-explorer-skill.git \
+git clone https://github.com/studiohelioripple/image-explorer-skill.git \
   ~/.gemini/config/skills/image-explorer
 
 # 2. Run the install script
@@ -42,7 +42,10 @@ bash ~/.gemini/config/skills/image-explorer/install.sh
 ### What the installer does:
 - Installs Homebrew dependencies (`imagemagick`, `exiftool`, `tesseract`, `ffmpeg`)
 - Compiles the `vision_tool` Swift CLI (Apple Vision framework wrapper)
-- Pulls the `moondream` model via Ollama (1.7GB)
+- **Detects your system RAM** and recommends the ideal Vision-Language Model:
+  - `< 16GB RAM`: Recommends **Moondream** (~1.7GB VRAM)
+  - `>= 16GB RAM`: Recommends **LLaVA-Llama3** (~5.5GB VRAM)
+- Pulls the chosen model via Ollama
 - Validates everything works
 
 ---
@@ -50,9 +53,9 @@ bash ~/.gemini/config/skills/image-explorer/install.sh
 ## 📋 Requirements
 
 - **macOS** on Apple Silicon (M1/M2/M3/M4) — Intel Macs work but without Neural Engine acceleration
-- **8GB+ RAM** — designed for the 8GB sweet spot
+- **8GB+ RAM**
 - **Homebrew** — for dependency management
-- **Ollama** — for the Moondream vision model ([install](https://ollama.com))
+- **Ollama** — for the local vision model ([install](https://ollama.com))
 - **Xcode Command Line Tools** — for Swift compilation (`xcode-select --install`)
 
 ---
@@ -77,8 +80,8 @@ vision_tool faces group.jpg          # Detect faces
 vision_tool classify landscape.jpg   # Classify content
 vision_tool audit image.jpg          # Run ALL detections
 
-# Moondream (AI description)
-bash ~/.gemini/config/skills/image-explorer/scripts/moondream_query.sh \
+# VLM (AI description)
+bash ~/.gemini/config/skills/image-explorer/scripts/vlm_query.sh \
   photo.jpg "Describe this image in detail"
 
 # Full audit (all tools combined)
@@ -91,18 +94,22 @@ bash ~/.gemini/config/skills/image-explorer/scripts/batch_optimize.sh \
 
 ---
 
-## 🧠 Memory Budget (8GB M2)
+## 🧠 Memory Budget & Model Tiers
 
-| Component | RAM Usage |
-|-----------|-----------|
-| macOS + System | ~3.0 GB |
-| Moondream (loaded) | ~1.8 GB |
-| ImageMagick (peak) | ~0.25 GB |
-| Vision (Neural Engine) | ~0.05 GB |
-| **Headroom** | **~2.9 GB** |
+The skill dynamically scales to your hardware during installation:
 
-> Apple Vision runs on the dedicated **Neural Engine** — it doesn't compete for RAM.
-> Moondream at 1B params (Q4_0) is the optimal model for 8GB.
+### For 8GB MacBooks
+Uses the **Moondream** model (1B params, Q4_0 quantization).
+- macOS + System: ~3.0 GB
+- Moondream: ~1.8 GB
+- Available headroom: **~3.2 GB** for your IDE and browser.
+
+### For 16GB+ MacBooks
+Uses the **LLaVA-Llama3** model (8B params, Q4_0 quantization).
+- Provides massive leaps in reasoning, reading complex charts, and detailed descriptions.
+- Uses ~5.5 GB RAM, leaving over 10GB for your environment.
+
+> Apple Vision tools run on the dedicated **Neural Engine** and don't compete for RAM!
 
 ---
 
@@ -114,7 +121,7 @@ image-explorer-skill/
 ├── install.sh                  # One-step installer
 ├── scripts/
 │   ├── vision_tool.swift       # Apple Vision CLI (compiled to ~/.local/bin/)
-│   ├── moondream_query.sh      # Ollama Moondream helper
+│   ├── vlm_query.sh            # Dynamic Ollama VLM helper
 │   ├── image_audit.sh          # Full 5-section audit pipeline
 │   └── batch_optimize.sh       # Batch web optimization
 ├── references/
@@ -158,7 +165,7 @@ MIT License — see [LICENSE](./LICENSE).
 ## 🙏 Credits
 
 - [Apple Vision Framework](https://developer.apple.com/documentation/vision)
-- [Ollama](https://ollama.com) + [Moondream](https://moondream.ai)
+- [Ollama](https://ollama.com) + [Moondream](https://moondream.ai) / [LLaVA](https://llava-vl.github.io/)
 - [ImageMagick](https://imagemagick.org)
 - [ExifTool](https://exiftool.org)
 - Built for [Google Antigravity](https://github.com/google/antigravity)

@@ -269,39 +269,29 @@ magick input.jpg -format "%[fx:mean] %[fx:standard_deviation]" info:
 
 ---
 
-## Step 5: Semantic Understanding (Ollama Moondream)
+## Step 5: Semantic Understanding (Local VLM via Ollama)
 
-> **Prerequisite**: `ollama pull moondream` (only ~1.8GB, perfect for 8GB M2)
+> **Prerequisite**: A vision model pulled via Ollama. The install script configures this based on RAM (`moondream` for 8GB, `llava-llama3` for 16GB+).
 >
-> If moondream is not available, the agent should inform the user and offer
-> to retry `ollama pull moondream`, or fall back to Apple Vision classification.
+> If the model is not available, the agent should inform the user and offer
+> to retry pulling it, or fall back to Apple Vision classification.
 
 ### 5a. Image Captioning / Description
 ```bash
 # Use the helper script for convenience:
-bash ~/.gemini/config/skills/image-explorer/scripts/moondream_query.sh \
+bash ~/.gemini/config/skills/image-explorer/scripts/vlm_query.sh \
   /path/to/image.jpg "Describe this image in detail"
-
-# Or use ollama directly via API:
-IMAGE_BASE64=$(base64 -i /path/to/image.jpg)
-curl -s http://localhost:11434/api/generate \
-  -d "{
-    \"model\": \"moondream\",
-    \"prompt\": \"Describe this image in detail.\",
-    \"images\": [\"$IMAGE_BASE64\"],
-    \"stream\": false
-  }" | python3 -c "import sys,json; print(json.load(sys.stdin)['response'])"
 ```
 
 ### 5b. Visual Question Answering
 ```bash
-bash ~/.gemini/config/skills/image-explorer/scripts/moondream_query.sh \
+bash ~/.gemini/config/skills/image-explorer/scripts/vlm_query.sh \
   /path/to/image.jpg "What objects are on the table?"
 
-bash ~/.gemini/config/skills/image-explorer/scripts/moondream_query.sh \
+bash ~/.gemini/config/skills/image-explorer/scripts/vlm_query.sh \
   /path/to/image.jpg "What is the dominant color in this image?"
 
-bash ~/.gemini/config/skills/image-explorer/scripts/moondream_query.sh \
+bash ~/.gemini/config/skills/image-explorer/scripts/vlm_query.sh \
   /path/to/image.jpg "Is there any text visible in this image? If so, what does it say?"
 ```
 
@@ -309,7 +299,7 @@ bash ~/.gemini/config/skills/image-explorer/scripts/moondream_query.sh \
 ```bash
 for img in /path/to/folder/*.jpg; do
   echo "=== $(basename "$img") ==="
-  bash ~/.gemini/config/skills/image-explorer/scripts/moondream_query.sh \
+  bash ~/.gemini/config/skills/image-explorer/scripts/vlm_query.sh \
     "$img" "Describe this image briefly in one sentence"
   echo ""
 done
@@ -373,10 +363,9 @@ vision_tool faces image.jpg  # Verify no faces if needed for anonymization
 ## Troubleshooting
 
 - **vision_tool not compiled**: Run the compile command in Step 1
-- **Moondream not available**: Run `ollama pull moondream` — if network fails,
+- **VLM not available**: Run `ollama pull moondream` (or `llava-llama3`) — if network fails,
   retry later. The skill still works for all non-semantic features.
-- **Out of memory**: Close other apps. Moondream needs ~1.8GB. Don't run it
-  alongside llama3.1 or mistral.
+- **Out of memory**: Close other apps. Ensure you selected the right model tier for your Mac during install.
 - **HEIC not supported by ImageMagick**: Use `sips` to convert HEIC→PNG first.
 - **sips fails on some formats**: Fall back to ImageMagick.
 

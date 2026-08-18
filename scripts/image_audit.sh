@@ -63,14 +63,18 @@ else
 fi
 echo ""
 
-# Section 5: Moondream AI Description
+# Section 5: AI Vision Model Description
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "🤖 SECTION 5: AI DESCRIPTION (Moondream)"
+echo "🤖 SECTION 5: AI DESCRIPTION (Vision Language Model)"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-if command -v ollama &>/dev/null && ollama list 2>/dev/null | grep -q moondream; then
-    bash "$SCRIPT_DIR/moondream_query.sh" "$ABS_PATH" "Describe this image comprehensively. Include: subjects, setting, colors, mood, composition, and any notable details."
+
+MODEL="moondream"
+[ -f "$SCRIPT_DIR/../.vlm_model" ] && MODEL=$(cat "$SCRIPT_DIR/../.vlm_model" | tr -d '[:space:]')
+
+if command -v ollama &>/dev/null && ollama list 2>/dev/null | grep -q "$MODEL"; then
+    bash "$SCRIPT_DIR/vlm_query.sh" "$ABS_PATH" "Describe this image comprehensively. Include: subjects, setting, colors, mood, composition, and any notable details."
 else
-    echo "(Moondream not available — run: ollama pull moondream)"
+    echo "($MODEL not available — run: ollama pull $MODEL)"
 fi
 echo ""
 

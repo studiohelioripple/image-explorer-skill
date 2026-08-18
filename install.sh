@@ -1,7 +1,7 @@
 #!/bin/bash
 # install.sh — Image Explorer Skill installer for macOS Apple Silicon
 # Usage: bash install.sh
-# Or: curl -fsSL <raw_url>/install.sh | bash
+# Or: curl -fsSL https://raw.githubusercontent.com/studiohelioripple/image-explorer-skill/main/install.sh | bash
 
 set -euo pipefail
 
@@ -73,8 +73,9 @@ echo "━━━ Step 3/5: Compiling vision_tool ━━━"
 
 SWIFT_SRC="$SKILL_DIR/scripts/vision_tool.swift"
 if [ ! -f "$SWIFT_SRC" ]; then
-    echo "  ❌ Source not found: $SWIFT_SRC"
-    exit 1
+    # Fallback if running via curl
+    SWIFT_SRC="/tmp/vision_tool.swift"
+    curl -sSL "https://raw.githubusercontent.com/studiohelioripple/image-explorer-skill/main/scripts/vision_tool.swift" -o "$SWIFT_SRC"
 fi
 
 mkdir -p "$(dirname "$VISION_BIN")"
@@ -90,15 +91,45 @@ fi
 echo "  ✅ vision_tool compiled"
 echo ""
 
-# ── Step 4: Pull Moondream model ────────────────────────────────
-echo "━━━ Step 4/5: Setting up Moondream VLM ━━━"
+# ── Step 4: Choose and Pull VLM Model ───────────────────────────
+echo "━━━ Step 4/5: Setting up AI Vision Model ━━━"
+
+if [ "$MEM_GB" -ge 16 ]; then
+    REC_MODEL="llava-llama3"
+    ALT_MODEL="moondream"
+    echo "  ℹ️  Detected ${MEM_GB}GB RAM. A larger, more powerful model is recommended."
+else
+    REC_MODEL="moondream"
+    ALT_MODEL="llava-llama3"
+    echo "  ℹ️  Detected ${MEM_GB}GB RAM. A lightweight model is recommended."
+fi
+
+echo "  1) $REC_MODEL (Recommended for your hardware)"
+echo "  2) $ALT_MODEL"
+
+# Determine if interactive
+CHOICE=1
+if [ -t 0 ]; then
+    read -p "  Select model to install [1]: " CHOICE
+else
+    read -p "  Select model to install [1]: " CHOICE < /dev/tty || CHOICE=1
+fi
+
+if [ "$CHOICE" == "2" ]; then
+    SELECTED_MODEL="$ALT_MODEL"
+else
+    SELECTED_MODEL="$REC_MODEL"
+fi
+
+echo "  ✅ Selected model: $SELECTED_MODEL"
+echo "$SELECTED_MODEL" > "$SKILL_DIR/.vlm_model"
 
 MODELS=$(ollama list 2>/dev/null || true)
-if echo "$MODELS" | grep -q "moondream"; then
-    echo "  ✅ moondream (already pulled)"
+if echo "$MODELS" | grep -q "$SELECTED_MODEL"; then
+    echo "  ✅ $SELECTED_MODEL (already pulled)"
 else
-    echo "  📦 Pulling moondream (~1.7GB)... this may take a few minutes."
-    ollama pull moondream
+    echo "  📦 Pulling $SELECTED_MODEL... this may take a few minutes."
+    ollama pull "$SELECTED_MODEL"
 fi
 echo ""
 
@@ -106,19 +137,28 @@ echo ""
 echo "━━━ Step 5/5: Installing skill ━━━"
 
 GLOBAL_SKILL_DIR="$HOME/.gemini/config/skills/image-explorer"
-if [ "$SKILL_DIR" != "$GLOBAL_SKILL_DIR" ]; then
-    echo "  📂 Copying to $GLOBAL_SKILL_DIR"
-    mkdir -p "$GLOBAL_SKILL_DIR"
-    cp -R "$SKILL_DIR/SKILL.md" "$GLOBAL_SKILL_DIR/"
-    cp -R "$SKILL_DIR/scripts" "$GLOBAL_SKILL_DIR/"
-    cp -R "$SKILL_DIR/references" "$GLOBAL_SKILL_DIR/"
-    [ -d "$SKILL_DIR/examples" ] && cp -R "$SKILL_DIR/examples" "$GLOBAL_SKILL_DIR/"
-    [ -d "$SKILL_DIR/resources" ] && cp -R "$SKILL_DIR/resources" "$GLOBAL_SKILL_DIR/"
-    chmod +x "$GLOBAL_SKILL_DIR/scripts/"*.sh 2>/dev/null || true
+
+# If we downloaded via curl, we need to clone the repo into the global dir
+if [ ! -f "$SKILL_DIR/SKILL.md" ]; then
+    echo "  📂 Cloning repository to $GLOBAL_SKILL_DIR..."
+    rm -rf "$GLOBAL_SKILL_DIR"
+    git clone -q https://github.com/studiohelioripple/image-explorer-skill.git "$GLOBAL_SKILL_DIR"
+    echo "$SELECTED_MODEL" > "$GLOBAL_SKILL_DIR/.vlm_model"
 else
-    echo "  ✅ Already in global skills directory"
-    chmod +x "$GLOBAL_SKILL_DIR/scripts/"*.sh 2>/dev/null || true
+    if [ "$SKILL_DIR" != "$GLOBAL_SKILL_DIR" ]; then
+        echo "  📂 Copying to $GLOBAL_SKILL_DIR"
+        mkdir -p "$GLOBAL_SKILL_DIR"
+        cp -R "$SKILL_DIR/SKILL.md" "$GLOBAL_SKILL_DIR/"
+        cp -R "$SKILL_DIR/scripts" "$GLOBAL_SKILL_DIR/"
+        cp -R "$SKILL_DIR/references" "$GLOBAL_SKILL_DIR/"
+        cp "$SKILL_DIR/.vlm_model" "$GLOBAL_SKILL_DIR/.vlm_model" 2>/dev/null || true
+        [ -d "$SKILL_DIR/examples" ] && cp -R "$SKILL_DIR/examples" "$GLOBAL_SKILL_DIR/"
+        [ -d "$SKILL_DIR/resources" ] && cp -R "$SKILL_DIR/resources" "$GLOBAL_SKILL_DIR/"
+    fi
 fi
+
+chmod +x "$GLOBAL_SKILL_DIR/scripts/"*.sh 2>/dev/null || true
+echo "  ✅ Skill installed globally"
 echo ""
 
 # ── Verification ────────────────────────────────────────────────
@@ -141,7 +181,7 @@ check "command -v exiftool" "exiftool"
 check "command -v tesseract" "tesseract"
 check "command -v ffmpeg" "ffmpeg"
 check "test -x $VISION_BIN" "vision_tool"
-check "ollama list 2>/dev/null | grep -q moondream" "Moondream model"
+check "ollama list 2>/dev/null | grep -q $SELECTED_MODEL" "$SELECTED_MODEL model"
 check "test -f $GLOBAL_SKILL_DIR/SKILL.md" "Skill installed globally"
 
 echo ""
